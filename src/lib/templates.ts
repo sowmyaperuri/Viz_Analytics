@@ -8,7 +8,7 @@ export interface DashboardTemplate {
     name: string;
     description: string;
     icon: string; // Lucide icon name or similar identifier
-    layout: (dataset: Dataset) => WidgetItem[];
+    layout: (dataset: Dataset, preferredMetrics?: string[], preferredDimensions?: string[]) => WidgetItem[];
 }
 
 // Helper to find columns
@@ -35,12 +35,13 @@ export const TEMPLATES: DashboardTemplate[] = [
         name: "Executive Command",
         description: "Balanced layout with high-level KPI cards followed by analytical charts.",
         icon: "LayoutDashboard",
-        layout: (ds) => {
+        layout: (ds, preferredMetrics, preferredDimensions) => {
             const { num, cat, date } = getCols(ds);
             const items: WidgetItem[] = [];
 
-            // 1-4. Top KPI Cards (Row 1)
-            const metrics = num.slice(0, 4);
+            // Use preference if available, else fallback to auto-detect
+            const metrics = (preferredMetrics && preferredMetrics.length > 0) ? preferredMetrics : num.slice(0, 4);
+            const primaryCat = (preferredDimensions && preferredDimensions.length > 0) ? preferredDimensions[0] : (date || cat[0] || "Unknown");
             metrics.forEach((m, idx) => {
                 items.push({
                     i: `kpi-${idx}`,
@@ -57,7 +58,8 @@ export const TEMPLATES: DashboardTemplate[] = [
                 x: 0, y: 4, w: 9, h: 9, // Wide column
                 type: "Area Chart", // Changed from Line to Area for variety
                 title: `${metrics[0] || 'Revenue'} Trend`,
-                xAxis: date || cat[0] || "Unknown",
+                title: `${metrics[0] || 'Revenue'} Trend`,
+                xAxis: primaryCat,
                 yAxis: metrics[0] || "Unknown"
             });
 
@@ -251,9 +253,10 @@ export const TEMPLATES: DashboardTemplate[] = [
     }
 ];
 
-// Helper to recommend a template based on column names
-export function recommendTemplate(ds: Dataset): DashboardTemplate {
-    const cols = ds.columns.join(' ').toLowerCase();
+// Helper to recommend a template based on column names (and preferences)
+export function recommendTemplate(ds: Dataset, preferredMetrics?: string[], preferredDimensions?: string[]): DashboardTemplate {
+    // If specific metrics are chosen, bias towards templates that fit those
+    const cols = (preferredMetrics && preferredMetrics.length > 0) ? preferredMetrics.join(' ').toLowerCase() : ds.columns.join(' ').toLowerCase();
 
     if (cols.includes('tax') || cols.includes('profit') || cols.includes('margin') || cols.includes('cost') || cols.includes('budget')) {
         return TEMPLATES.find(t => t.id === 'financial-wall') || TEMPLATES[0];

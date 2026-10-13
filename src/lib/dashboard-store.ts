@@ -20,6 +20,11 @@ interface DashboardState {
     deleteDashboard: (id: string) => void;
     updateDashboard: (id: string, updates: Partial<SavedDashboard>) => void;
     getDashboard: (id: string) => SavedDashboard | undefined;
+
+    // Active Session State (Not Always Persisted immediately)
+    currentLayout: WidgetItem[];
+    setCurrentLayout: (layout: WidgetItem[]) => void;
+    addItemToLayout: (item: WidgetItem) => void;
 }
 
 // Custom storage object for IndexedDB
@@ -39,6 +44,7 @@ export const useDashboardStore = create<DashboardState>()(
     persist(
         (set, get) => ({
             savedDashboards: [],
+            currentLayout: [], // Initialize empty
             saveDashboard: (dashboard) => set((state) => {
                 const exists = state.savedDashboards.find(d => d.id === dashboard.id);
                 if (exists) {
@@ -57,10 +63,16 @@ export const useDashboardStore = create<DashboardState>()(
                 ),
             })),
             getDashboard: (id) => get().savedDashboards.find((d) => d.id === id),
+
+            setCurrentLayout: (layout) => set({ currentLayout: layout }),
+            addItemToLayout: (item) => set((state) => ({
+                currentLayout: [...state.currentLayout, item]
+            })),
         }),
         {
             name: 'dashboard-storage',
             storage: createJSONStorage(() => idbStorage),
+            partialize: (state) => ({ savedDashboards: state.savedDashboards }), // Only persist saved dashboards, not transient layout unless intended
         }
     )
 );

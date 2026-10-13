@@ -39,8 +39,9 @@ export const isNumeric = (val: any): boolean => {
     return clean.length > 0 && !isNaN(parseFloat(clean));
 };
 
-export const getChartData = (dataset: Dataset | undefined, xAxis: string, yAxis: string, zAxis?: string, isScatter: boolean = false) => {
+export const getChartData = (dataset: Dataset | undefined, xAxis: string | undefined, yAxis: string, zAxis?: string, isScatter: boolean = false) => {
     if (!dataset) return [];
+    if (!xAxis) return [];
 
     // Special case for Scatter: No grouping, just raw X, Y pairs (simplified)
     if (isScatter && !isValidCategory(dataset.data[0]?.[xAxis]) && isNumeric(dataset.data[0]?.[xAxis])) {
@@ -80,24 +81,38 @@ export const getChartData = (dataset: Dataset | undefined, xAxis: string, yAxis:
     }
 
     // Default Behavior (Single Series)
-    return Object.keys(grouped)
+    const result = Object.keys(grouped)
         .filter(key => key && key !== 'undefined' && key !== 'null') // Filter invalid keys
         .sort() // Sort by X-axis (crucial for Trends/Dates)
         .map(key => {
             const sumY = _.sumBy(grouped[key], (row) => parseNumericValue(row[yAxis]));
-            const sumZ = zAxis && isScatter ? _.sumBy(grouped[key], (row) => parseNumericValue(row[zAxis])) : 0; // Only sum Z if it's numeric secondary metric (mostly for bubble, but logic reserved)
-
-            // For Composed chart (zAxis is secondary line), we might want sumZ if it's numeric. 
-            // However, chart-discovery defines zAxis as secondary metric for Composed.
-            // If zAxis is defined but we fell through to here, it might be composed.
+            const sumZ = zAxis && isScatter ? _.sumBy(grouped[key], (row) => parseNumericValue(row[zAxis])) : 0;
             const val2 = zAxis && !isScatter ? _.sumBy(grouped[key], (row) => parseNumericValue(row[zAxis])) : undefined;
 
             const result: any = { name: key, value: sumY };
             if (val2 !== undefined) result.value2 = val2;
 
             return result;
-        })
-        .slice(0, 50); // Increase limit to show more context
+        });
+
+    // Radar charts need fewer points to be readable
+    if (xAxis && (xAxis.toLowerCase().includes('region') || xAxis.toLowerCase().includes('category'))) {
+        if (!xAxis.toLowerCase().includes('date') && !xAxis.toLowerCase().includes('year')) {
+            return result.sort((a, b) => b.value - a.value).slice(0, 50);
+        }
+    }
+
+    // Pie Chart Optimization: Force Top 10 to prevent Legend overflow
+    // We can't know for sure it's a Pie chart here, but if the X-axis is high cardinality, 
+    // it's dangerous for any categorical chart (Bar/Pie).
+    // Let's implement a safe limit for categorical data that ISN'T time-based.
+    const isTime = xAxis && (xAxis.toLowerCase().includes('date') || xAxis.toLowerCase().includes('year') || xAxis.toLowerCase().includes('month'));
+    if (!isTime && result.length > 20) {
+        // If it's not time, show top 15 by value
+        return result.sort((a, b) => b.value - a.value).slice(0, 15);
+    }
+
+    return result.slice(0, 50);
 };
 
 // Helper check

@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 import { UploadCloud, FileSpreadsheet, Trash2, Table, Eye } from "lucide-react";
 import Papa from "papaparse";
 import { cn } from "@/lib/utils";
+import { DatasetPreview } from "@/components/dashboard/dataset-preview";
 
 export default function DatasetsPage() {
     const { datasets, addDataset, removeDataset, activeDatasetId, setActiveDataset } = useDatasetStore();
     const [isDragging, setIsDragging] = useState(false);
     const [parsing, setParsing] = useState(false);
+    const [previewDataset, setPreviewDataset] = useState<Dataset | null>(null);
 
     const handleFileUpload = (file: File) => {
         setParsing(true);
@@ -140,6 +142,15 @@ export default function DatasetsPage() {
                                 >
                                     {activeDatasetId === dataset.id ? "Selected" : "use Dataset"}
                                 </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10"
+                                    onClick={() => setPreviewDataset(dataset)}
+                                    title="Preview Data"
+                                >
+                                    <Eye className="w-4 h-4" />
+                                </Button>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => removeDataset(dataset.id)}>
                                     <Trash2 className="w-4 h-4" />
                                 </Button>
@@ -148,6 +159,12 @@ export default function DatasetsPage() {
                     </Card>
                 ))}
             </div>
+
+            <DatasetPreview
+                dataset={previewDataset}
+                isOpen={!!previewDataset}
+                onClose={() => setPreviewDataset(null)}
+            />
         </div>
     );
 }

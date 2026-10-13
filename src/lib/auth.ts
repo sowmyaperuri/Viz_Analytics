@@ -14,7 +14,8 @@ export interface User {
 interface AuthState {
     user: User | null;
     isAuthenticated: boolean;
-    login: (role: UserRole) => void;
+    login: (email: string) => void;
+    register: (email: string, level: string, role?: UserRole) => void;
     logout: () => void;
 }
 
@@ -23,14 +24,27 @@ export const useAuthStore = create<AuthState>()(
         (set) => ({
             user: null,
             isAuthenticated: false,
-            login: (role) => {
-                // Mock user data based on role
+            login: (email) => {
+                // Mock login - in real app would verify credentials
+                const name = email.split('@')[0];
                 const mockUser: User = {
                     id: crypto.randomUUID(),
-                    name: role === 'admin' ? 'Administrator' : role === 'analyst' ? 'Data Analyst' : 'Guest Viewer',
-                    email: `${role}@example.com`,
+                    name: name.charAt(0).toUpperCase() + name.slice(1),
+                    email: email,
+                    role: 'analyst', // Default role for login
+                    avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`,
+                };
+                set({ user: mockUser, isAuthenticated: true });
+            },
+            register: (email, level, role = 'analyst') => {
+                // Mock registration
+                const name = email.split('@')[0];
+                const mockUser: User = {
+                    id: crypto.randomUUID(),
+                    name: name.charAt(0).toUpperCase() + name.slice(1),
+                    email: email,
                     role: role,
-                    avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${role}`,
+                    avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`,
                 };
                 set({ user: mockUser, isAuthenticated: true });
             },

@@ -1,0 +1,7 @@
+{
+    "github.copilot.chat.agent.autoFix": true,
+    "github.copilot.chat.agent.currentEditorContext.enabled": true,
+    "github.copilot.chat.completionsFetcher": "electron-fetch",
+    "github.copilot.chat.copilotDebugCommand.enabled": true,
+    "github.copilot.chat.anthropic.tools.websearch.enabled": true
+}

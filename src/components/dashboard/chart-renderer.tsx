@@ -30,7 +30,7 @@ import { useTheme } from "next-themes";
 import _ from "lodash";
 import { formatDisplayValue, inferColumnType } from "@/lib/chart-utils";
 
-// Premium Color Palette
+// Premium Color Palette Extended
 const COLORS = [
     "#3b82f6", // Blue
     "#8b5cf6", // Violet
@@ -38,7 +38,34 @@ const COLORS = [
     "#10b981", // Emerald
     "#f59e0b", // Amber
     "#06b6d4", // Cyan
+    "#ef4444", // Red
+    "#6366f1", // Indigo
+    "#84cc16", // Lime
+    "#e11d48", // Rose
+    "#14b8a6", // Teal
+    "#f97316", // Orange
+    "#a855f7", // Purple
+    "#22c55e", // Green
+    "#0ea5e9", // Sky
+    "#d946ef", // Fuchsia
+    "#f43f5e", // Rose Red
+    "#64748b", // Slate
+    "#8b5cf6", // Violet (Repeat shifted slightly if needed, but lets add more nuances)
+    "#c026d3", // Fuchsia Dark
+    "#4f46e5", // Indigo Dark
+    "#059669", // Emerald Dark
+    "#d97706", // Amber Dark
+    "#db2777", // Pink Dark
+    "#0891b2", // Cyan Dark
+    "#2563eb", // Blue Dark
+    "#475569", // Slate Dark
+    "#9333ea", // Purple Dark
+    "#65a30d", // Lime Dark
+    "#ca8a04", // Yellow Dark
 ];
+// ... (rest of imports/interfaces same)
+
+
 
 interface ChartRendererProps {
     item: any;
@@ -80,33 +107,46 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
 
     // Helper to handle clicks
     // Tries to find the dimension column (X-axis) and the value
-    const handleClick = (data: any, index?: number) => {
+    const handleClick = (clickedData: any) => {
         if (!onElementClick) return;
 
-        // For Categorical charts (Bar, Line, Area), 'data' often has 'name' which is the x-axis value
-        if (item.xAxis && data && data.name) {
-            onElementClick(item.xAxis, data.name);
+        // 1. Try to find name in the clicked object (Standard for Bar/Pie/Radar)
+        if (clickedData && clickedData.name && item.xAxis) {
+            onElementClick(item.xAxis, clickedData.name);
             return;
         }
 
-        // For Pie chart, data is the entry
-        if (item.type === 'Pie Chart' && data.name) {
-            // Pie chart usually doesn't have an explicit 'xAxis' prop in item, 
-            // but the 'name' key usually corresponds to the category column.
-            // We might need to look at item.config or just assume 'name' is the intended filter.
-            // But wait, our 'data' shape is { name: 'North', value: 100 }.
-            // So we need to know what column 'name' came from.
-            // In chart-utils, aggregation sets 'name' = row[groupByColumn].
-            // So we don't strictly know the column name unless we passed it.
-            // Let's assume item.xAxis is the category column for Pie charts too (it should be).
-            if (item.xAxis) {
-                onElementClick(item.xAxis, data.name);
-            }
+        // 2. Try to find activeLabel from the event (Standard for Line/Area on the chart area)
+        if (clickedData && clickedData.activeLabel && item.xAxis) {
+            onElementClick(item.xAxis, clickedData.activeLabel);
+            return;
+        }
+
+        // 3. Fallback for specific points/dots
+        if (clickedData && clickedData.payload && clickedData.payload.name && item.xAxis) {
+            onElementClick(item.xAxis, clickedData.payload.name);
+            return;
         }
     };
 
     // Style for clickable elements
     const cursorStyle = onElementClick ? { cursor: 'pointer' } : {};
+
+    // CHECK FOR EMPTY DATA
+    // We check if data exists and has some non-zero values for charts that need it.
+    const hasData = data && data.length > 0;
+    const hasNonZero = hasData && data.some(d => d.value !== 0 && d.value !== "0");
+
+    if ((!hasData || !hasNonZero) && item.type !== 'KPI Header' && item.type !== 'Metric') {
+        return (
+            <div className="flex flex-col items-center justify-center h-full p-6 text-center text-muted-foreground bg-muted/10 rounded-xl border border-dashed border-muted">
+                <p className="text-sm font-semibold mb-1">No Data Available</p>
+                <p className="text-xs max-w-[180px]">
+                    Check if key columns "{item.yAxis}" or "{item.xAxis}" exist in the dataset and contain numeric values.
+                </p>
+            </div>
+        );
+    }
 
     const renderChartWithDescription = (chartComponent: React.ReactNode) => {
         // ALWAYS wrap in a flex container with min-h-0 to prevent Recharts "height: -1" crashes.
@@ -183,7 +223,7 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                                 stackId="a"
                                 fill={COLORS[index % COLORS.length]}
                                 radius={[0, 0, 0, 0]} // Middle bars square
-                                animationDuration={1500}
+                                animationDuration={500}
                                 onClick={(data) => handleClick(data)}
                                 style={cursorStyle}
                             />
@@ -232,7 +272,7 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                         dataKey="value"
                         fill={`url(#colorBar-${item.i})`}
                         radius={[6, 6, 0, 0]}
-                        animationDuration={1500}
+                        animationDuration={500}
                         onClick={(data) => handleClick(data)}
                         style={cursorStyle}
                     />
@@ -259,12 +299,30 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                     <Area
                         type="monotone"
                         dataKey="value"
-                        stroke={COLORS[1]}
+                        stroke={COLORS[0]}
                         strokeWidth={2}
                         fillOpacity={1}
                         fill={`url(#colorArea-${item.i})`}
-                        animationDuration={1500}
+                        name={item.yAxis}
+                        animationDuration={500}
+                        onClick={(data) => handleClick(data)}
+                        style={cursorStyle}
                     />
+                    {/* Support for Secondary Metric (Comparison) */}
+                    {(item.zAxis || data[0]?.value2 !== undefined) && (
+                        <Area
+                            type="monotone"
+                            dataKey="value2"
+                            stroke={COLORS[2]} // Pink/Red for contrast
+                            strokeWidth={2}
+                            fillOpacity={0.6}
+                            fill={COLORS[2]}
+                            name={item.zAxis || "Secondary"}
+                            animationDuration={500}
+                            onClick={(data) => handleClick(data)}
+                            style={cursorStyle}
+                        />
+                    )}
                 </AreaChart>
             </ResponsiveContainer>
         );
@@ -286,7 +344,9 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                         strokeWidth={3}
                         dot={{ r: 4, fill: COLORS[3], strokeWidth: 0 }}
                         activeDot={{ r: 6 }}
-                        animationDuration={1500}
+                        animationDuration={500}
+                        onClick={(data) => handleClick(data)}
+                        style={cursorStyle}
                     />
                 </LineChart>
             </ResponsiveContainer>
@@ -303,8 +363,9 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                     <YAxis yAxisId="left" stroke={textColor} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => formatDisplayValue(val, yAxisType)} />
                     <YAxis yAxisId="right" orientation="right" stroke={textColor} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => formatDisplayValue(val, yAxisType)} />
                     <Tooltip content={<CustomTooltip />} />
-                    <Bar yAxisId="left" dataKey="value" fill={COLORS[0]} radius={[4, 4, 0, 0]} barSize={20} fillOpacity={0.8} />
-                    <Line yAxisId="right" type="monotone" dataKey="value2" stroke={COLORS[2]} strokeWidth={2} dot={{ r: 3 }} />
+                    {/* Ensure dataKey matches what chart-discovery generates: yAxis -> value, zAxis -> value2 */}
+                    <Bar yAxisId="left" dataKey="value" name={item.yAxis} fill={COLORS[0]} radius={[4, 4, 0, 0]} barSize={20} fillOpacity={0.8} onClick={(data) => handleClick(data)} style={cursorStyle} />
+                    <Line yAxisId="right" type="monotone" dataKey="value2" name={item.zAxis} stroke={COLORS[2]} strokeWidth={2} dot={{ r: 3 }} onClick={(data) => handleClick(data)} style={cursorStyle} />
                 </ComposedChart>
             </ResponsiveContainer>
         );
@@ -345,11 +406,11 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
     if (item.type === 'Radar Chart') {
         return renderChartWithDescription(
             <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0} debounce={1}>
-                <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
+                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={data.slice(0, 6)}>
                     <PolarGrid stroke={gridColor} />
                     <PolarAngleAxis dataKey="name" tick={{ fill: textColor, fontSize: 10 }} />
                     <PolarRadiusAxis angle={30} domain={[0, 'auto']} tick={false} axisLine={false} />
-                    <Radar name={item.title} dataKey="value" stroke={COLORS[5]} fill={COLORS[5]} fillOpacity={0.4} />
+                    <Radar name={item.title} dataKey="value" stroke={COLORS[5]} fill={COLORS[5]} fillOpacity={0.4} onClick={(data) => handleClick(data)} style={cursorStyle} />
                     <Tooltip content={<CustomTooltip />} />
                 </RadarChart>
             </ResponsiveContainer>
@@ -369,8 +430,29 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                         outerRadius={80}
                         paddingAngle={5}
                         dataKey="value"
-                        label={({ name, percent }) => `${name} ${(percent ? percent * 100 : 0).toFixed(0)}%`}
-                        labelLine={false}
+                        nameKey="name" // Explicitly map name key
+                        label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index, name }) => {
+                            const RADIAN = Math.PI / 180;
+                            // Calculate label position
+                            const radius = 25 + innerRadius + (outerRadius - innerRadius);
+                            // Fallback for midAngle if undefined (though Recharts usually provides it)
+                            const angle = typeof midAngle === 'number' ? -midAngle : 0;
+                            const x = cx + radius * Math.cos(angle * RADIAN);
+                            const y = cy + radius * Math.sin(angle * RADIAN);
+
+                            return (
+                                <text
+                                    x={x}
+                                    y={y}
+                                    fill={isDark ? "white" : "black"}
+                                    textAnchor={x > cx ? 'start' : 'end'}
+                                    dominantBaseline="central"
+                                    fontSize="10px"
+                                >
+                                    {name} ({((percent || 0) * 100).toFixed(0)}%)
+                                </text>
+                            );
+                        }}
                     >
                         {data.map((_entry: any, index: number) => (
                             <Cell
@@ -383,7 +465,7 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                         ))}
                     </Pie>
                     <Tooltip content={<CustomTooltip />} />
-                    <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '10px' }} />
+                    {/* Legend Removed per user request */}
                 </PieChart>
             </ResponsiveContainer>
         );
@@ -410,7 +492,7 @@ export function ChartRenderer({ item, data, metricValue, onElementClick }: Chart
                     <div className="text-3xl md:text-4xl font-extrabold tracking-tight">
                         {formatDisplayValue(value || 0, titleType)}
                     </div>
-                    {trend !== 0 && (
+                    {typeof trend === 'number' && !isNaN(trend) && trend !== 0 && (
                         <div className={`flex items-center justify-center mt-2 text-xs font-bold ${isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>
                             {isPositive ? (
                                 <span className="mr-1">▲</span>
