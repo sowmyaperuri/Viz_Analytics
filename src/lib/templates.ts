@@ -58,7 +58,6 @@ export const TEMPLATES: DashboardTemplate[] = [
                 x: 0, y: 4, w: 9, h: 9, // Wide column
                 type: "Area Chart", // Changed from Line to Area for variety
                 title: `${metrics[0] || 'Revenue'} Trend`,
-                title: `${metrics[0] || 'Revenue'} Trend`,
                 xAxis: primaryCat,
                 yAxis: metrics[0] || "Unknown"
             });

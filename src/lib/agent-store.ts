@@ -1,10 +1,20 @@
 import { create } from 'zustand';
 
+export interface ChartExplanation {
+    summary: string;
+    insight: string;
+    prediction?: string;
+    cagr?: string;
+    volatility?: string;
+    anomalies?: string;
+    isLocal?: boolean;
+}
+
 interface AgentStore {
     highlightedWidgetIds: string[];
-    chartExplanations: Record<string, { summary: string; insight: string; prediction?: string; isLocal?: boolean }>; // i (widgetId) -> structured explanation
+    chartExplanations: Record<string, ChartExplanation>;
     setHighlightedWidgetIds: (ids: string[]) => void;
-    setChartExplanation: (id: string, explanation: { summary: string; insight: string; prediction?: string; isLocal?: boolean }) => void;
+    setChartExplanation: (id: string, explanation: ChartExplanation) => void;
     clearHighlights: () => void;
 }
 
